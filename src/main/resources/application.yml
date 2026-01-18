@@ -1,0 +1,133 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: false
+      routes:
+        - id: authorization-service
+          uri: ${DOWNSTREAM.AUTHORIZATION_SERVICE:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/authorize/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 1000
+                redis-rate-limiter.burstCapacity: 2000
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@merchantKeyResolver}"
+          metadata:
+            requires-auth: true
+            required-scope: "card:authorize"
+        
+        - id: settlement-service
+          uri: ${DOWNSTREAM.SETTLEMENT_SERVICE:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/settlement/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 500
+                redis-rate-limiter.burstCapacity: 1000
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@merchantKeyResolver}"
+          metadata:
+            requires-auth: true
+            required-scope: "card:settle"
+  
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT.ISSUER_URI:http://localhost:9000}
+          jwk-set-uri: ${JWT.JWK_SET_URI:http://localhost:9000/.well-known/jwks.json}
+  
+  data:
+    redis:
+      host: ${REDIS.HOST:localhost}
+      port: ${REDIS.PORT:6379}
+      password: ${REDIS.PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+      # Make Redis optional for health checks (rate limiting will fail gracefully if Redis is unavailable)
+      repairable-topology-refresh-period: 30s
+
+# Rate limiting configuration
+gateway:
+  rate-limit:
+    enabled: true
+    default-rate: 1000
+    default-burst: 2000
+    per-merchant-config:
+      # Example merchant-specific configs can be loaded from external config
+      merchant-001: 
+        rate: 5000
+        burst: 10000
+
+# Request validation configuration
+validation:
+  enabled: true
+  schema-path: classpath:schemas/
+  strict-mode: true
+
+# Logging - Structured logging configured via logback-spring.xml
+logging:
+  level:
+    root: INFO
+    com.creditcard.gateway: DEBUG
+    org.springframework.security: INFO
+    org.springframework.cloud.gateway: INFO
+    org.springframework.web: INFO
+  pattern:
+    # Console pattern for non-prod (prod uses JSON via logback-spring.xml)
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+# Actuator endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      show-details: always
+      # Don't fail health check if Redis or external services are unavailable
+      probes:
+        enabled: true
+  health:
+    # Disable Redis health check to prevent DOWN status when Redis is unavailable
+    # Rate limiting will fail gracefully, but app can still run
+    redis:
+      enabled: false
+    # Make health check resilient to external dependencies
+    circuitbreakers:
+      enabled: false
+    diskspace:
+      enabled: true
+    # Don't fail health check if gateway routes or external dependencies are unavailable
+    db:
+      enabled: false
+    ldap:
+      enabled: false
+    mail:
+      enabled: false
+  metrics:
+    export:
+      prometheus:
+        enabled: true

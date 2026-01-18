@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["merchant_id", "card_number", "amount", "currency", "transaction_id"],
+  "properties": {
+    "merchant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "card_number": {
+      "type": "string",
+      "minLength": 13,
+      "maxLength": 19,
+      "pattern": "^[0-9]+$"
+    },
+    "amount": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 999999999.99,
+      "multipleOf": 0.01
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "transaction_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "cvv": {
+      "type": "string",
+      "pattern": "^[0-9]{3,4}$"
+    },
+    "expiry_month": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "expiry_year": {
+      "type": "integer",
+      "minimum": 2024,
+      "maximum": 2099
+    },
+    "merchant_reference": {
+      "type": "string",
+      "maxLength": 255
+    }
+  },
+  "additionalProperties": false
+}

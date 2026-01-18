@@ -1,0 +1,20 @@
+# Production profile configuration
+spring:
+  profiles:
+    active: prod
+
+logging:
+  level:
+    root: INFO
+    com.creditcard.gateway: INFO
+    org.springframework.security: WARN
+    org.springframework.cloud.gateway: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
